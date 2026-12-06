@@ -1,5 +1,5 @@
 /* =========================================================
- * Reactive Background Squares (Scale & Opacity across bottom)
+ * Reactive Background Squares (Locked Grid across bottom)
  * ========================================================= */
 const bgController = (() => {
     const canvas = document.getElementById('bgSquaresCanvas');
@@ -14,66 +14,41 @@ const bgController = (() => {
     const mouse = { x: -9999, y: -9999, active: false };
     let squares = [];
 
-    // Generate staggered squares spanning full width along the bottom
+    // Build a strict, uniform grid across the bottom rows
     function buildSquareLayout(w, h) {
-        const scaleFactor = w < 640 ? 0.65 : 1;
-        const cols = Math.max(8, Math.floor(w / 105));
+        const cellSize = w < 640 ? 48 : 68;
+        const cols = Math.ceil(w / cellSize) + 1;
+        const rows = 5; // 5 locked rows rising from the bottom edge
+        const startX = (w - (cols - 1) * cellSize) / 2;
+        const bottomY = h - cellSize * 0.45;
         const list = [];
 
-        for (let i = 0; i < cols; i++) {
-            const xBase = ((i + 0.5) / cols) * w;
-            // Deterministic pseudo-random offsets per column so layout feels organic
-            const hash1 = Math.sin(i * 12.9898) * 43758.5453;
-            const r1 = hash1 - Math.floor(hash1);
-            const hash2 = Math.sin(i * 78.233) * 43758.5453;
-            const r2 = hash2 - Math.floor(hash2);
+        for (let r = 0; r < rows; r++) {
+            // r = 0 is the very bottom row, r = rows - 1 is the highest row
+            const y = bottomY - r * cellSize;
+            const rowFactor = 1 - r / rows; // 1.0 at bottom, 0.2 at top
 
-            // Bottom row (larger squares)
-            const bottomSize = Math.round((28 + r1 * 48) * scaleFactor);
-            list.push({
-                x: xBase + (r1 - 0.5) * 28,
-                y: h * (0.86 + r2 * 0.08),
-                baseSize: bottomSize,
-                baseAlpha: 0.24 + r1 * 0.16,
-                currentScale: 1,
-                currentAlpha: 0.24 + r1 * 0.16,
-                pulseBoost: 0,
-                delayTimer: 0,
-                pendingBoost: 0,
-                colIndex: i
-            });
+            for (let c = 0; c < cols; c++) {
+                // Sparse checkerboard/stepped fade at upper rows so it dissolves cleanly upward
+                if (r === rows - 1 && (c + r) % 3 !== 0) continue;
+                if (r === rows - 2 && (c + r) % 2 !== 0) continue;
 
-            // Mid-bottom row (medium squares)
-            if (i % 2 === 0 || r2 > 0.35) {
-                const midSize = Math.round((16 + r2 * 24) * scaleFactor);
+                const x = startX + c * cellSize;
+                const baseSize = Math.round(cellSize * (0.22 + rowFactor * 0.56));
+                const baseAlpha = 0.08 + rowFactor * 0.24;
+
                 list.push({
-                    x: xBase + (r2 - 0.5) * 42,
-                    y: h * (0.71 + r1 * 0.09),
-                    baseSize: midSize,
-                    baseAlpha: 0.16 + r2 * 0.14,
+                    x,
+                    y,
+                    baseSize,
+                    baseAlpha,
                     currentScale: 1,
-                    currentAlpha: 0.16 + r2 * 0.14,
+                    currentAlpha: baseAlpha,
                     pulseBoost: 0,
                     delayTimer: 0,
                     pendingBoost: 0,
-                    colIndex: i
-                });
-            }
-
-            // Upper-bottom row (small accents)
-            if (i % 3 === 1 || r1 > 0.65) {
-                const topSize = Math.round((10 + r1 * 12) * scaleFactor);
-                list.push({
-                    x: xBase + (r1 - 0.5) * 50,
-                    y: h * (0.56 + r2 * 0.10),
-                    baseSize: topSize,
-                    baseAlpha: 0.10 + r1 * 0.12,
-                    currentScale: 1,
-                    currentAlpha: 0.10 + r1 * 0.12,
-                    pulseBoost: 0,
-                    delayTimer: 0,
-                    pendingBoost: 0,
-                    colIndex: i
+                    colIndex: c,
+                    rowIndex: r
                 });
             }
         }
@@ -95,10 +70,10 @@ const bgController = (() => {
     function triggerPulse(originX = null, originY = null) {
         if (!reactEnabled) return;
         for (const sq of squares) {
-            let distFactor = sq.colIndex * 1.4;
+            let distFactor = sq.colIndex * 1.1 + sq.rowIndex * 1.5;
             if (originX !== null && originY !== null) {
                 const d = Math.hypot(sq.x - originX, sq.y - originY);
-                distFactor = Math.min(18, d / 50);
+                distFactor = Math.min(18, d / 48);
             }
             sq.delayTimer = distFactor;
             sq.pendingBoost = 0.35;
@@ -108,13 +83,12 @@ const bgController = (() => {
     function loop() {
         ctx.clearRect(0, 0, width, height);
 
-        const influenceRadius = Math.max(210, Math.min(340, width * 0.22));
+        const influenceRadius = Math.max(200, Math.min(320, width * 0.22));
 
         for (const sq of squares) {
             let boost = 0;
 
             if (reactEnabled) {
-                // Mouse proximity boost
                 if (mouse.active) {
                     const dist = Math.hypot(mouse.x - sq.x, mouse.y - sq.y);
                     if (dist < influenceRadius) {
@@ -124,7 +98,6 @@ const bgController = (() => {
                     }
                 }
 
-                // Change-triggered wave
                 if (sq.delayTimer > 0) {
                     sq.delayTimer -= 1;
                     if (sq.delayTimer <= 0 && sq.pendingBoost) {
@@ -147,9 +120,9 @@ const bgController = (() => {
             sq.currentScale += (targetScale - sq.currentScale) * 0.16;
             sq.currentAlpha += (targetAlpha - sq.currentAlpha) * 0.16;
 
-            const drawSize = sq.baseSize * sq.currentScale;
-            const x = sq.x - drawSize / 2;
-            const y = sq.y - drawSize / 2;
+            const drawSize = Math.round(sq.baseSize * sq.currentScale);
+            const x = Math.round(sq.x - drawSize / 2);
+            const y = Math.round(sq.y - drawSize / 2);
 
             ctx.fillStyle = `rgba(0, 0, 0, ${sq.currentAlpha.toFixed(3)})`;
             ctx.fillRect(x, y, drawSize, drawSize);
