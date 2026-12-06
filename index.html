@@ -6,128 +6,267 @@
     <title>Gradient Tool</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-white text-black font-mono text-sm p-4 max-w-4xl mx-auto">
+<body class="bg-white text-black font-mono text-sm p-4 min-h-screen relative overflow-x-hidden">
 
-    <!-- Header -->
-    <div class="border-b border-black pb-2 mb-4 flex justify-between items-center">
-        <h1 class="font-bold text-base uppercase">Gradient Tool</h1>
-        <span id="statusMsg" class="text-xs bg-black text-white px-2 py-0.5 hidden">Copied!</span>
+    <!-- Animated Background Layer -->
+    <div id="bgLayer" class="fixed inset-0 z-0 pointer-events-none">
+        <div class="w-full h-full bg-[linear-gradient(180deg,#ffffff_0%,#f7f7f7_52%,#dcdcdc_86%,#b8b8b8_100%)]"></div>
+        <canvas id="bgSquaresCanvas" class="absolute inset-0 w-full h-full"></canvas>
     </div>
 
-    <!-- Main Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
-        <!-- Left Column: Preview & Export -->
-        <div class="flex flex-col gap-4">
-            <div>
-                <div class="text-xs font-bold uppercase mb-1">Preview (Checkerboard = Transparency)</div>
-                <!-- Checkerboard background using Tailwind arbitrary gradient -->
-                <div class="w-full h-64 border border-black relative bg-[image:linear-gradient(45deg,#ccc_25%,transparent_25%),linear-gradient(-45deg,#ccc_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#ccc_75%),linear-gradient(-45deg,transparent_75%,#ccc_75%)] bg-[length:20px_20px] bg-[position:0_0,0_10px,10px_-10px,-10px_0px]">
-                    <div id="gradientPreview" class="w-full h-full"></div>
-                </div>
-            </div>
+    <!-- Foreground Tool UI -->
+    <div class="relative z-10 max-w-4xl mx-auto">
 
-            <!-- CSS Output -->
-            <div>
-                <div class="flex justify-between items-center mb-1">
-                    <label for="cssOutput" class="text-xs font-bold uppercase">CSS Output</label>
-                    <button id="copyCssBtn" class="border border-black px-2 py-0.5 text-xs hover:bg-black hover:text-white active:bg-neutral-700">Copy CSS</button>
-                </div>
-                <textarea id="cssOutput" readonly rows="3" class="w-full border border-black p-2 text-xs bg-neutral-50 focus:outline-none"></textarea>
-            </div>
-
-            <!-- Image Export -->
-            <div class="border border-black p-3 flex flex-col gap-2">
-                <div class="text-xs font-bold uppercase">Export PNG Image</div>
-                <div class="flex gap-2 items-center flex-wrap">
-                    <label class="text-xs">W: <input type="number" id="imgWidth" value="1920" min="1" max="8000" class="border border-black px-1 py-0.5 w-20"></label>
-                    <label class="text-xs">H: <input type="number" id="imgHeight" value="1080" min="1" max="8000" class="border border-black px-1 py-0.5 w-20"></label>
-                    <button id="downloadPngBtn" class="border border-black bg-black text-white px-3 py-1 text-xs hover:bg-white hover:text-black ml-auto">Download PNG</button>
-                </div>
+        <!-- Header -->
+        <div class="border-b border-black pb-2 mb-4 flex justify-between items-center bg-white/80 backdrop-blur-[1px]">
+            <h1 class="font-bold text-base uppercase">Gradient Tool</h1>
+            <div class="flex items-center gap-2">
+                <span id="statusMsg" class="text-xs bg-black text-white px-2 py-0.5 hidden">Copied!</span>
+                <button id="toggleBgAnimBtn" class="border border-black bg-white px-2 py-0.5 text-xs hover:bg-black hover:text-white">BG Anim: On</button>
+                <button id="resetBtn" class="border border-black bg-white px-2 py-0.5 text-xs hover:bg-black hover:text-white">Reset</button>
             </div>
         </div>
 
-        <!-- Right Column: Controls & Stages -->
-        <div class="flex flex-col gap-4">
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             
-            <!-- Type & Rotation -->
-            <div class="border border-black p-3 flex flex-col gap-3">
-                <div class="text-xs font-bold uppercase">Settings</div>
+            <!-- Left Column: Preview & Export -->
+            <div class="flex flex-col gap-4">
+                <div>
+                    <div class="text-xs font-bold uppercase mb-1">Preview (Checkerboard = Transparency)</div>
+                    <div class="w-full h-64 border border-black relative bg-[image:linear-gradient(45deg,#ccc_25%,transparent_25%),linear-gradient(-45deg,#ccc_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#ccc_75%),linear-gradient(-45deg,transparent_75%,#ccc_75%)] bg-[length:20px_20px] bg-[position:0_0,0_10px,10px_-10px,-10px_0px]">
+                        <div id="gradientPreview" class="w-full h-full"></div>
+                    </div>
+                </div>
+
+                <!-- CSS Output -->
+                <div class="bg-white/85 p-2 border border-black">
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="cssOutput" class="text-xs font-bold uppercase">CSS Output</label>
+                        <button id="copyCssBtn" class="border border-black bg-white px-2 py-0.5 text-xs hover:bg-black hover:text-white active:bg-neutral-700">Copy CSS</button>
+                    </div>
+                    <textarea id="cssOutput" readonly rows="3" class="w-full border border-black p-2 text-xs bg-neutral-50 focus:outline-none"></textarea>
+                </div>
+
+                <!-- Image Export -->
+                <div class="border border-black bg-white/85 p-3 flex flex-col gap-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold uppercase">Export PNG Image</span>
+                        <div class="flex gap-1">
+                            <button type="button" data-res="1080x1080" class="res-preset border border-black bg-white px-1.5 py-0.5 text-[11px] hover:bg-black hover:text-white">1:1</button>
+                            <button type="button" data-res="1920x1080" class="res-preset border border-black bg-white px-1.5 py-0.5 text-[11px] hover:bg-black hover:text-white">16:9</button>
+                            <button type="button" data-res="1080x1920" class="res-preset border border-black bg-white px-1.5 py-0.5 text-[11px] hover:bg-black hover:text-white">9:16</button>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 items-center flex-wrap">
+                        <label class="text-xs">W: <input type="number" id="imgWidth" value="1920" min="1" max="8000" class="border border-black bg-white px-1 py-0.5 w-20"></label>
+                        <label class="text-xs">H: <input type="number" id="imgHeight" value="1080" min="1" max="8000" class="border border-black bg-white px-1 py-0.5 w-20"></label>
+                        <button id="downloadPngBtn" class="border border-black bg-black text-white px-3 py-1 text-xs hover:bg-white hover:text-black ml-auto">Download PNG</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Controls & Stages -->
+            <div class="flex flex-col gap-4">
                 
-                <div class="flex gap-4 items-center">
-                    <label class="text-xs flex items-center gap-1">
-                        Type:
-                        <select id="gradientType" class="border border-black px-1 py-0.5 bg-white">
-                            <option value="linear">Linear</option>
-                            <option value="radial">Radial</option>
-                            <option value="conic">Conic</option>
-                        </select>
-                    </label>
+                <!-- Type & Rotation -->
+                <div class="border border-black bg-white/85 p-3 flex flex-col gap-3">
+                    <div class="text-xs font-bold uppercase">Settings</div>
+                    
+                    <div class="flex gap-4 items-center">
+                        <label class="text-xs flex items-center gap-1">
+                            Type:
+                            <select id="gradientType" class="border border-black px-1 py-0.5 bg-white">
+                                <option value="linear">Linear</option>
+                                <option value="radial">Radial</option>
+                                <option value="conic">Conic</option>
+                            </select>
+                        </label>
 
-                    <label class="text-xs flex items-center gap-1">
-                        <input type="checkbox" id="repeatingCheck" class="border border-black">
-                        Repeating
-                    </label>
-                </div>
-
-                <!-- Angle / Rotation Control -->
-                <div id="angleControl" class="flex flex-col gap-1">
-                    <div class="flex justify-between text-xs">
-                        <label for="angleSlider">Rotation / Angle (deg):</label>
-                        <input type="number" id="angleNumber" value="90" min="0" max="360" class="border border-black px-1 w-16 text-right">
+                        <label class="text-xs flex items-center gap-1 cursor-pointer">
+                            <input type="checkbox" id="repeatingCheck" class="border border-black">
+                            Repeating
+                        </label>
                     </div>
-                    <input type="range" id="angleSlider" value="90" min="0" max="360" class="w-full accent-black">
-                </div>
-            </div>
 
-            <!-- Color Stops (Stages) -->
-            <div class="border border-black p-3 flex flex-col gap-2">
-                <div class="flex justify-between items-center border-b border-black pb-1">
-                    <span class="text-xs font-bold uppercase">Stages (Color Stops)</span>
-                    <div class="flex gap-1">
-                        <button id="sortStopsBtn" class="border border-black px-2 py-0.5 text-xs hover:bg-black hover:text-white" title="Sort by position">Sort</button>
-                        <button id="addStopBtn" class="border border-black bg-black text-white px-2 py-0.5 text-xs hover:bg-white hover:text-black">+ Add Stage</button>
+                    <!-- Angle / Rotation Control -->
+                    <div id="angleControl" class="flex flex-col gap-1">
+                        <div class="flex justify-between text-xs">
+                            <label for="angleSlider">Rotation / Angle (deg):</label>
+                            <input type="number" id="angleNumber" value="90" min="0" max="360" class="border border-black bg-white px-1 w-16 text-right">
+                        </div>
+                        <input type="range" id="angleSlider" value="90" min="0" max="360" class="w-full accent-black">
                     </div>
                 </div>
 
-                <!-- Visual Track for Stops -->
-                <div class="relative h-6 border border-black my-1 select-none" id="stopTrack">
-                    <!-- Track gradient background injected via JS -->
+                <!-- Color Stops (Stages) -->
+                <div class="border border-black bg-white/85 p-3 flex flex-col gap-2">
+                    <div class="flex justify-between items-center border-b border-black pb-1">
+                        <span class="text-xs font-bold uppercase">Stages (Color Stops)</span>
+                        <div class="flex gap-1">
+                            <button id="sortStopsBtn" class="border border-black bg-white px-2 py-0.5 text-xs hover:bg-black hover:text-white" title="Sort by position">Sort</button>
+                            <button id="addStopBtn" class="border border-black bg-black text-white px-2 py-0.5 text-xs hover:bg-white hover:text-black">+ Add Stage</button>
+                        </div>
+                    </div>
+
+                    <!-- Visual Track for Stops (Click to add stop) -->
+                    <div class="relative h-6 border border-black my-1 select-none cursor-crosshair" id="stopTrack" title="Click anywhere on bar to add a stop"></div>
+
+                    <!-- List of Stops -->
+                    <div id="stopsContainer" class="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1"></div>
                 </div>
 
-                <!-- List of Stops -->
-                <div id="stopsContainer" class="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1">
-                    <!-- Dynamic stop rows injected here -->
-                </div>
             </div>
-
         </div>
     </div>
 
-    <!-- Hidden Canvas for Rendering PNG -->
     <canvas id="exportCanvas" class="hidden"></canvas>
 
     <script>
-        /**
-         * Barebones Gradient Editor State & Logic
-         */
-        const state = {
-            type: 'linear', // 'linear' | 'radial' | 'conic'
+        /* =========================================================
+         * Animated Background Squares (Lighter tone + gentle drift)
+         * ========================================================= */
+        (() => {
+            const canvas = document.getElementById('bgSquaresCanvas');
+            const ctx = canvas.getContext('2d');
+            const toggleBtn = document.getElementById('toggleBgAnimBtn');
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            let animEnabled = !reducedMotion;
+            let width = 0;
+            let height = 0;
+            let rafId = null;
+
+            const specs = [
+                { xRatio: 0.08, yRatio: 0.86, size: 78, speedY: -0.14, phase: 0.2, alpha: 0.78 },
+                { xRatio: 0.14, yRatio: 0.69, size: 42, speedY: 0.18,  phase: 1.4, alpha: 0.72 },
+                { xRatio: 0.16, yRatio: 0.54, size: 18, speedY: -0.22, phase: 2.1, alpha: 0.68 },
+                { xRatio: 0.30, yRatio: 0.87, size: 40, speedY: 0.15,  phase: 3.0, alpha: 0.75 },
+                { xRatio: 0.32, yRatio: 0.69, size: 16, speedY: -0.19, phase: 0.9, alpha: 0.66 },
+                { xRatio: 0.48, yRatio: 0.88, size: 16, speedY: 0.16,  phase: 4.1, alpha: 0.70 },
+                { xRatio: 0.66, yRatio: 0.87, size: 40, speedY: -0.15, phase: 2.7, alpha: 0.76 },
+                { xRatio: 0.84, yRatio: 0.84, size: 74, speedY: 0.12,  phase: 5.0, alpha: 0.80 }
+            ];
+
+            let squares = [];
+
+            function resize() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const scale = width < 640 ? 0.65 : 1;
+                squares = specs.map(s => ({
+                    baseX: s.xRatio * width,
+                    baseY: s.yRatio * height,
+                    size: Math.round(s.size * scale),
+                    speedY: s.speedY,
+                    phase: s.phase,
+                    alpha: s.alpha,
+                    offsetY: 0
+                }));
+            }
+
+            function draw(time = 0) {
+                ctx.clearRect(0, 0, width, height);
+                const t = time * 0.001;
+
+                for (const sq of squares) {
+                    if (animEnabled) {
+                        sq.offsetY += sq.speedY;
+                        if (sq.offsetY > 24) sq.offsetY = 24;
+                        if (sq.offsetY < -24) sq.offsetY = -24;
+                        if (Math.abs(sq.offsetY) >= 24) sq.speedY *= -1;
+                    }
+
+                    const bob = animEnabled ? Math.sin(t * 1.1 + sq.phase) * 5 : 0;
+                    const x = Math.round(sq.baseX - sq.size / 2);
+                    const y = Math.round(sq.baseY + sq.offsetY + bob - sq.size / 2);
+
+                    ctx.fillStyle = `rgba(0, 0, 0, ${sq.alpha})`;
+                    ctx.fillRect(x, y, sq.size, sq.size);
+                }
+
+                if (animEnabled) {
+                    rafId = requestAnimationFrame(draw);
+                }
+            }
+
+            function syncButton() {
+                toggleBtn.textContent = animEnabled ? 'BG Anim: On' : 'BG Anim: Off';
+            }
+
+            toggleBtn.addEventListener('click', () => {
+                animEnabled = !animEnabled;
+                syncButton();
+                cancelAnimationFrame(rafId);
+                if (animEnabled) {
+                    rafId = requestAnimationFrame(draw);
+                } else {
+                    draw(0);
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                resize();
+                draw(performance.now());
+            });
+
+            resize();
+            syncButton();
+            draw(0);
+            if (animEnabled) {
+                rafId = requestAnimationFrame(draw);
+            }
+        })();
+
+        /* =========================================================
+         * Gradient Tool State & Logic
+         * ========================================================= */
+        const STORAGE_KEY = 'ltpmer_gradient_tool_v1';
+
+        const defaultState = () => ({
+            type: 'linear',
             repeating: false,
             angle: 90,
+            width: 1920,
+            height: 1080,
             stops: [
                 { id: 1, color: '#ff0055', alpha: 1, pos: 0 },
                 { id: 2, color: '#0055ff', alpha: 0.5, pos: 50 },
                 { id: 3, color: '#00ff88', alpha: 1, pos: 100 }
             ],
             nextId: 4
-        };
+        });
 
-        // DOM Elements
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return defaultState();
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed.stops) || parsed.stops.length < 2) return defaultState();
+                return { ...defaultState(), ...parsed };
+            } catch {
+                return defaultState();
+            }
+        }
+
+        let state = loadState();
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch {}
+        }
+
         const els = {
             preview: document.getElementById('gradientPreview'),
             cssOutput: document.getElementById('cssOutput'),
             copyCssBtn: document.getElementById('copyCssBtn'),
+            resetBtn: document.getElementById('resetBtn'),
             statusMsg: document.getElementById('statusMsg'),
             typeSelect: document.getElementById('gradientType'),
             repeatingCheck: document.getElementById('repeatingCheck'),
@@ -144,26 +283,62 @@
             canvas: document.getElementById('exportCanvas')
         };
 
-        // Helper: Hex + Alpha to RGBA string
+        function hexToRgb(hex) {
+            return {
+                r: parseInt(hex.slice(1, 3), 16),
+                g: parseInt(hex.slice(3, 5), 16),
+                b: parseInt(hex.slice(5, 7), 16)
+            };
+        }
+
+        function rgbToHex(r, g, b) {
+            const toHex = (n) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
+            return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+
         function hexToRgba(hex, alpha) {
-            const r = parseInt(hex.slice(1, 3), 16);
-            const g = parseInt(hex.slice(3, 5), 16);
-            const b = parseInt(hex.slice(5, 7), 16);
+            const { r, g, b } = hexToRgb(hex);
             return `rgba(${r}, ${g}, ${b}, ${alpha})`;
         }
 
-        // Helper: Show brief status text
+        function sampleColorAt(pos) {
+            const sorted = [...state.stops].sort((a, b) => a.pos - b.pos);
+            if (pos <= sorted[0].pos) return { color: sorted[0].color, alpha: sorted[0].alpha };
+            const last = sorted[sorted.length - 1];
+            if (pos >= last.pos) return { color: last.color, alpha: last.alpha };
+
+            for (let i = 0; i < sorted.length - 1; i++) {
+                const a = sorted[i];
+                const b = sorted[i + 1];
+                if (pos >= a.pos && pos <= b.pos) {
+                    const span = b.pos - a.pos;
+                    const t = span === 0 ? 0 : (pos - a.pos) / span;
+                    const c1 = hexToRgb(a.color);
+                    const c2 = hexToRgb(b.color);
+                    return {
+                        color: rgbToHex(
+                            c1.r + (c2.r - c1.r) * t,
+                            c1.g + (c2.g - c1.g) * t,
+                            c1.b + (c2.b - c1.b) * t
+                        ),
+                        alpha: Number((a.alpha + (b.alpha - a.alpha) * t).toFixed(2))
+                    };
+                }
+            }
+            return { color: '#ffffff', alpha: 1 };
+        }
+
+        let statusTimer = null;
         function showStatus(text) {
             els.statusMsg.textContent = text;
             els.statusMsg.classList.remove('hidden');
-            setTimeout(() => {
+            clearTimeout(statusTimer);
+            statusTimer = setTimeout(() => {
                 els.statusMsg.classList.add('hidden');
             }, 1500);
         }
 
-        // Generate CSS Gradient String
         function buildCssString() {
-            // Sort copy of stops for valid CSS rendering without mutating input order immediately
             const sortedStops = [...state.stops].sort((a, b) => a.pos - b.pos);
             const stopsStr = sortedStops
                 .map(s => `${hexToRgba(s.color, s.alpha)} ${s.pos}%`)
@@ -175,26 +350,34 @@
                 return `${prefix}linear-gradient(${state.angle}deg, ${stopsStr})`;
             } else if (state.type === 'radial') {
                 return `${prefix}radial-gradient(circle, ${stopsStr})`;
-            } else if (state.type === 'conic') {
+            } else {
                 return `${prefix}conic-gradient(from ${state.angle}deg, ${stopsStr})`;
             }
         }
 
-        // Update Preview & CSS Box
+        function syncControlsFromState() {
+            els.typeSelect.value = state.type;
+            els.repeatingCheck.checked = state.repeating;
+            els.angleControl.style.display = state.type === 'radial' ? 'none' : 'flex';
+            els.angleSlider.value = state.angle;
+            els.angleNumber.value = state.angle;
+            els.imgWidth.value = state.width;
+            els.imgHeight.value = state.height;
+        }
+
         function updateOutput() {
             const gradCss = buildCssString();
             els.preview.style.background = gradCss;
             els.cssOutput.value = `background: ${gradCss};`;
 
-            // Update mini linear track preview
             const sortedStops = [...state.stops].sort((a, b) => a.pos - b.pos);
             const trackStr = sortedStops.map(s => `${hexToRgba(s.color, s.alpha)} ${s.pos}%`).join(', ');
             els.stopTrack.style.background = `linear-gradient(90deg, ${trackStr})`;
             
             renderTrackMarkers();
+            saveState();
         }
 
-        // Render interactive markers on the visual track
         function renderTrackMarkers() {
             els.stopTrack.innerHTML = '';
             state.stops.forEach(stop => {
@@ -203,14 +386,12 @@
                 marker.style.left = `${stop.pos}%`;
                 marker.title = `${stop.pos}%`;
 
-                // Dragging logic for marker
                 const onMove = (clientX) => {
                     const rect = els.stopTrack.getBoundingClientRect();
                     let pct = Math.round(((clientX - rect.left) / rect.width) * 100);
                     pct = Math.max(0, Math.min(100, pct));
                     stop.pos = pct;
                     
-                    // Update corresponding row inputs without full re-render
                     const row = document.querySelector(`[data-stop-id="${stop.id}"]`);
                     if (row) {
                         row.querySelector('.pos-slider').value = pct;
@@ -220,6 +401,7 @@
                 };
 
                 marker.addEventListener('mousedown', (e) => {
+                    e.stopPropagation();
                     e.preventDefault();
                     const mouseMoveHandler = (ev) => onMove(ev.clientX);
                     const mouseUpHandler = () => {
@@ -231,6 +413,7 @@
                 });
 
                 marker.addEventListener('touchstart', (e) => {
+                    e.stopPropagation();
                     const touchMoveHandler = (ev) => onMove(ev.touches[0].clientX);
                     const touchEndHandler = () => {
                         window.removeEventListener('touchmove', touchMoveHandler);
@@ -244,7 +427,22 @@
             });
         }
 
-        // Render Color Stop Rows
+        els.stopTrack.addEventListener('mousedown', (e) => {
+            if (e.target !== els.stopTrack) return;
+            const rect = els.stopTrack.getBoundingClientRect();
+            const pct = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+            const sampled = sampleColorAt(pct);
+
+            state.stops.push({
+                id: state.nextId++,
+                color: sampled.color,
+                alpha: sampled.alpha,
+                pos: pct
+            });
+            renderStopsList();
+            updateOutput();
+        });
+
         function renderStopsList() {
             els.stopsContainer.innerHTML = '';
 
@@ -258,29 +456,28 @@
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-bold">#${index + 1}</span>
                             <input type="color" value="${stop.color}" class="color-picker w-7 h-6 border border-black p-0 cursor-pointer">
-                            <input type="text" value="${stop.color}" maxlength="7" class="hex-input border border-black px-1 py-0.5 w-20 text-xs uppercase">
+                            <input type="text" value="${stop.color}" maxlength="7" class="hex-input border border-black bg-white px-1 py-0.5 w-20 text-xs uppercase">
                         </div>
-                        <button class="remove-btn border border-black px-1.5 py-0.5 text-xs hover:bg-black hover:text-white ${state.stops.length <= 2 ? 'opacity-30 cursor-not-allowed' : ''}" ${state.stops.length <= 2 ? 'disabled' : ''}>X</button>
+                        <button class="remove-btn border border-black bg-white px-1.5 py-0.5 text-xs hover:bg-black hover:text-white ${state.stops.length <= 2 ? 'opacity-30 cursor-not-allowed' : ''}" ${state.stops.length <= 2 ? 'disabled' : ''}>X</button>
                     </div>
                     <div class="grid grid-cols-2 gap-2 text-xs">
                         <div class="flex flex-col">
                             <div class="flex justify-between">
                                 <span>Position %</span>
-                                <input type="number" min="0" max="100" value="${stop.pos}" class="pos-num border border-black px-1 w-12 text-right">
+                                <input type="number" min="0" max="100" value="${stop.pos}" class="pos-num border border-black bg-white px-1 w-12 text-right">
                             </div>
                             <input type="range" min="0" max="100" value="${stop.pos}" class="pos-slider w-full accent-black mt-1">
                         </div>
                         <div class="flex flex-col">
                             <div class="flex justify-between">
                                 <span>Alpha (0-1)</span>
-                                <input type="number" min="0" max="1" step="0.01" value="${stop.alpha}" class="alpha-num border border-black px-1 w-14 text-right">
+                                <input type="number" min="0" max="1" step="0.01" value="${stop.alpha}" class="alpha-num border border-black bg-white px-1 w-14 text-right">
                             </div>
                             <input type="range" min="0" max="1" step="0.01" value="${stop.alpha}" class="alpha-slider w-full accent-black mt-1">
                         </div>
                     </div>
                 `;
 
-                // Event Listeners for this row
                 const colorPicker = row.querySelector('.color-picker');
                 const hexInput = row.querySelector('.hex-input');
                 const posSlider = row.querySelector('.pos-slider');
@@ -299,8 +496,9 @@
                     let val = e.target.value.trim();
                     if (!val.startsWith('#')) val = '#' + val;
                     if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
-                        stop.color = val;
-                        colorPicker.value = val;
+                        stop.color = val.toLowerCase();
+                        colorPicker.value = stop.color;
+                        e.target.value = stop.color;
                         updateOutput();
                     } else {
                         e.target.value = stop.color;
@@ -339,7 +537,6 @@
             });
         }
 
-        // Global Controls Event Listeners
         els.typeSelect.addEventListener('change', (e) => {
             state.type = e.target.value;
             els.angleControl.style.display = state.type === 'radial' ? 'none' : 'flex';
@@ -362,12 +559,12 @@
         els.angleNumber.addEventListener('input', (e) => updateAngle(e.target.value));
 
         els.addStopBtn.addEventListener('click', () => {
-            // Find midpoint or default to 50%
             const newPos = 50;
+            const sampled = sampleColorAt(newPos);
             state.stops.push({
                 id: state.nextId++,
-                color: '#ffffff',
-                alpha: 1,
+                color: sampled.color,
+                alpha: sampled.alpha,
                 pos: newPos
             });
             renderStopsList();
@@ -380,22 +577,57 @@
             updateOutput();
         });
 
-        // Copy CSS to Clipboard using execCommand fallback
-        els.copyCssBtn.addEventListener('click', () => {
-            els.cssOutput.select();
-            els.cssOutput.setSelectionRange(0, 99999);
+        els.resetBtn.addEventListener('click', () => {
+            state = defaultState();
+            syncControlsFromState();
+            renderStopsList();
+            updateOutput();
+            showStatus('Reset');
+        });
+
+        els.imgWidth.addEventListener('change', (e) => {
+            state.width = Math.max(1, Math.min(8000, parseInt(e.target.value) || 1920));
+            e.target.value = state.width;
+            saveState();
+        });
+
+        els.imgHeight.addEventListener('change', (e) => {
+            state.height = Math.max(1, Math.min(8000, parseInt(e.target.value) || 1080));
+            e.target.value = state.height;
+            saveState();
+        });
+
+        document.querySelectorAll('.res-preset').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const [w, h] = btn.dataset.res.split('x').map(Number);
+                state.width = w;
+                state.height = h;
+                els.imgWidth.value = w;
+                els.imgHeight.value = h;
+                saveState();
+            });
+        });
+
+        els.copyCssBtn.addEventListener('click', async () => {
+            const text = els.cssOutput.value;
             try {
-                document.execCommand('copy');
+                await navigator.clipboard.writeText(text);
                 showStatus('CSS Copied!');
-            } catch (err) {
-                showStatus('Copy Failed');
+            } catch {
+                els.cssOutput.select();
+                els.cssOutput.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    showStatus('CSS Copied!');
+                } catch {
+                    showStatus('Copy Failed');
+                }
             }
         });
 
-        // Export Canvas to PNG
         els.downloadPngBtn.addEventListener('click', () => {
-            const w = Math.max(1, Math.min(8000, parseInt(els.imgWidth.value) || 1920));
-            const h = Math.max(1, Math.min(8000, parseInt(els.imgHeight.value) || 1080));
+            const w = state.width;
+            const h = state.height;
             
             const canvas = els.canvas;
             canvas.width = w;
@@ -407,11 +639,9 @@
             let grad;
 
             if (state.type === 'linear') {
-                // Convert CSS angle (0deg = up, 90deg = right) to math radians
                 const angleRad = (state.angle - 90) * (Math.PI / 180);
                 const cx = w / 2;
                 const cy = h / 2;
-                // Calculate exact bounding line length for CSS linear-gradient fidelity
                 const halfLen = (Math.abs(w * Math.cos(angleRad)) + Math.abs(h * Math.sin(angleRad))) / 2;
                 
                 const x0 = cx - Math.cos(angleRad) * halfLen;
@@ -430,7 +660,6 @@
             } else if (state.type === 'conic') {
                 const cx = w / 2;
                 const cy = h / 2;
-                // CSS conic starts at top (12 o'clock), Canvas conic starts at right (3 o'clock)
                 const startRad = (state.angle - 90) * (Math.PI / 180);
                 grad = ctx.createConicGradient(startRad, cx, cy);
                 applyStopsToCanvasGradient(grad, sortedStops);
@@ -439,7 +668,6 @@
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, w, h);
 
-            // Trigger Download
             const link = document.createElement('a');
             link.download = `gradient-${w}x${h}.png`;
             link.href = canvas.toDataURL('image/png');
@@ -447,39 +675,40 @@
             showStatus('PNG Downloaded');
         });
 
-        // Helper for Canvas Gradient Stops (supports repeating)
         function applyStopsToCanvasGradient(grad, sortedStops) {
             if (!state.repeating) {
                 sortedStops.forEach(s => {
                     grad.addColorStop(s.pos / 100, hexToRgba(s.color, s.alpha));
                 });
-            } else {
-                const firstPos = sortedStops[0].pos;
-                const lastPos = sortedStops[sortedStops.length - 1].pos;
-                const span = lastPos - firstPos;
+                return;
+            }
 
-                if (span <= 0) {
-                    grad.addColorStop(0, hexToRgba(sortedStops[0].color, sortedStops[0].alpha));
-                    return;
-                }
+            const firstPos = sortedStops[0].pos;
+            const lastPos = sortedStops[sortedStops.length - 1].pos;
+            const span = lastPos - firstPos;
 
-                // Tile stops across 0.0 to 1.0 range
-                let offset = firstPos;
-                while (offset > 0) offset -= span;
+            if (span <= 0.1) {
+                grad.addColorStop(0, hexToRgba(sortedStops[0].color, sortedStops[0].alpha));
+                return;
+            }
 
-                while (offset <= 100) {
-                    sortedStops.forEach(s => {
-                        const actualPos = (offset + (s.pos - firstPos)) / 100;
-                        if (actualPos >= 0 && actualPos <= 1) {
-                            grad.addColorStop(actualPos, hexToRgba(s.color, s.alpha));
-                        }
-                    });
-                    offset += span;
-                }
+            const maxCycles = 500;
+            let offset = firstPos - Math.ceil(firstPos / span) * span;
+            let cycles = 0;
+
+            while (offset <= 100 && cycles < maxCycles) {
+                sortedStops.forEach(s => {
+                    const actualPos = (offset + (s.pos - firstPos)) / 100;
+                    if (actualPos >= 0 && actualPos <= 1) {
+                        grad.addColorStop(actualPos, hexToRgba(s.color, s.alpha));
+                    }
+                });
+                offset += span;
+                cycles++;
             }
         }
 
-        // Init
+        syncControlsFromState();
         renderStopsList();
         updateOutput();
     </script>
